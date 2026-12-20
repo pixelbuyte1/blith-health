@@ -154,6 +154,8 @@ enum Motion {
     static let standard = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.45)
     static let snappy = Animation.snappy(duration: 0.25)
     static let reveal = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.9)
+    /// Press feedback: a quick spring that settles with a small bounce.
+    static let press = Animation.spring(response: 0.3, dampingFraction: 0.6)
     /// A slow, breathing rhythm for "something is being understood" states.
     static let breathe = Animation.easeInOut(duration: 2.4).repeatForever(autoreverses: true)
 

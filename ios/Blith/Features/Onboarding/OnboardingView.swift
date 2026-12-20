@@ -1,11 +1,28 @@
 import BlithCore
 import SwiftUI
 
-/// Four short steps: value, priorities, connect, optional profile.
+/// First open: the brand mark settles into the welcome, then goals, optional details, the Health
+/// connection, a live import and a reveal of the person's own usual, then Today.
 struct OnboardingView: View {
+    enum Step: Int {
+        case welcome, goals, details, connect, importing, reveal
+
+        /// Position in the setup bar (goals, details, connect); nil where the bar is hidden.
+        var barIndex: Int? {
+            switch self {
+            case .goals: 1
+            case .details: 2
+            case .connect: 3
+            default: nil
+            }
+        }
+    }
+
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var step = 0
+    @State private var step: Step = .welcome
+    @State private var forward = true
+    @State private var introDone = false
     @State private var goals: Set<UserGoal> = []
     @State private var categories: Set<HealthCategory> = [.movement, .sleep, .body, .heart]
     @State private var connecting = false
@@ -13,176 +30,55 @@ struct OnboardingView: View {
     var body: some View {
         ZStack {
             Color.clear.blithBackground(wash: Palette.signal.opacity(0.2))
-            Group {
-                switch step {
-                case 0: welcome
-                case 1: goalsStep
-                case 2: connectStep
-                default: ProfileSetupStep(goals: goals) { app.finishOnboarding() }
+            VStack(spacing: 0) {
+                if let index = step.barIndex {
+                    SetupProgressBar(current: index, total: 3, backDisabled: connecting) { go(back: true) }
+                        .padding(.horizontal, Space.s)
+                        .padding(.top, Space.xs)
+                        .transition(.opacity)
                 }
+                Group {
+                    switch step {
+                    case .welcome:
+                        WelcomeStep(introDone: $introDone) { go(to: .goals) }
+                    case .goals:
+                        GoalsStep(goals: $goals) {
+                            app.profile.goals = goals
+                            go(to: .details)
+                        }
+                    case .details:
+                        ProfileSetupStep(goals: goals) { go(to: .connect) }
+                    case .connect:
+                        ConnectStep(categories: $categories, connecting: $connecting,
+                                    connected: { go(to: .importing) },
+                                    sample: {
+                                        app.errorMessage = nil
+                                        go(to: .importing)
+                                        Task { await app.useDemo(.balanced) }
+                                    })
+                    case .importing:
+                        ImportStep { go(to: .reveal) }
+                    case .reveal:
+                        RevealStep { app.finishOnboarding() }
+                    }
+                }
+                .transition(.asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                                        removal: .opacity))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
         }
         .animation(Motion.respecting(reduceMotion), value: step)
     }
 
-    // MARK: Steps
-
-    var welcome: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
-            Spacer()
-            BrandMark().frame(width: 56, height: 56)
-            HStack(spacing: -6) {
-                ScoreDial(fraction: 0.86, valueText: "86", unit: "%", label: "Sleep", color: Palette.sleep, size: 96)
-                ScoreDial(fraction: 0.74, valueText: "74", unit: "%", label: "Readiness", color: Palette.band(.high), size: 140, usual: 0.58...0.8)
-                ScoreDial(fraction: 0.54, valueText: "5.4", label: "Load", color: Palette.cyan, size: 96)
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityHidden(true)
-            Text("Your body, measured against you.")
-                .font(Typo.display)
-                .foregroundStyle(Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Blith turns your Apple Health history into daily readiness, sleep and load scores, overnight readings against your own usual and a 3D body map — every number explained with the evidence behind it.")
-                .font(Typo.body)
-                .foregroundStyle(Palette.secondaryInk)
-            VStack(alignment: .leading, spacing: Space.m) {
-                bullet("chart.line.uptrend.xyaxis", "Compared with you, not population averages")
-                bullet("info.circle", "Every insight shows its evidence")
-                bullet("lock.shield", "Your health history is stored on this iPhone")
-            }
-            .padding(.top, Space.s)
-            Spacer()
-            primaryButton("Get started") { step = 1 }
-        }
-        .padding(Space.xxl)
+    func go(to next: Step) {
+        forward = true
+        step = next
     }
 
-    var goalsStep: some View {
-        VStack(alignment: .leading, spacing: Space.l) {
-            stepHeader("What matters to you?", "Pick as many as you like. This shapes which patterns we bring up first.")
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.m), GridItem(.flexible(), spacing: Space.m)], spacing: Space.m) {
-                    ForEach(UserGoal.allCases) { goal in
-                        let selected = goals.contains(goal)
-                        Button {
-                            if selected { goals.remove(goal) } else { goals.insert(goal) }
-                        } label: {
-                            VStack(alignment: .leading, spacing: Space.m) {
-                                HStack {
-                                    SignalGlyph(symbol: goal.symbol, tint: selected ? Palette.signal : Palette.secondaryInk, size: 36)
-                                    Spacer()
-                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 20))
-                                        .foregroundStyle(selected ? Palette.signal : Palette.quiet)
-                                }
-                                Text(goal.title).font(Typo.geist(16, .semibold, relativeTo: .headline)).multilineTextAlignment(.leading)
-                                    .foregroundStyle(Palette.ink)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-                            .padding(Space.l)
-                            .background(selected ? Palette.raised : Palette.surface,
-                                        in: RoundedRectangle(cornerRadius: Radius.inner + 4, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: Radius.inner + 4, style: .continuous)
-                                .strokeBorder(selected ? Palette.signal : Palette.hairline, lineWidth: selected ? 1.5 : 1))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .sensoryFeedback(.selection, trigger: selected)
-                    }
-                }
-            }
-            primaryButton(goals.isEmpty ? "Skip" : "Continue") {
-                app.profile.goals = goals
-                step = 2
-            }
-        }
-        .padding(Space.xxl)
-    }
-
-    var connectStep: some View {
-        VStack(alignment: .leading, spacing: Space.l) {
-            stepHeader("Connect your health", "Your data lets Blith understand your patterns instead of giving generic advice. Choose what to share; you can change this any time in Settings.")
-            ScrollView {
-                VStack(spacing: Space.s) {
-                    ForEach(HealthCategory.allCases) { category in
-                        Toggle(isOn: Binding(get: { categories.contains(category) },
-                                             set: { on in if on { categories.insert(category) } else { categories.remove(category) } })) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: Space.s) {
-                                    Text(category.title).font(Typo.geist(17, .semibold, relativeTo: .headline))
-                                    Text(category.isRecommended ? "Recommended" : "Optional")
-                                        .font(Typo.geist(12, .semibold, relativeTo: .caption))
-                                        .foregroundStyle(category.isRecommended ? Palette.signal : Palette.tertiaryInk)
-                                }
-                                Text(category.detail).font(Typo.geist(15, relativeTo: .subheadline)).foregroundStyle(Palette.secondaryInk)
-                            }
-                        }
-                        .tint(Palette.signal)
-                        .padding(Space.l)
-                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.inner + 4, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: Radius.inner + 4, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-                    }
-                    Text("Blith only reads data. It never writes to Apple Health and never uses health data for advertising.")
-                        .font(Typo.caption)
-                        .foregroundStyle(Palette.secondaryInk)
-                        .padding(.top, Space.s)
-                }
-            }
-            if let error = app.errorMessage {
-                Text(error).font(Typo.caption).foregroundStyle(.red)
-            }
-            if app.healthKitAvailable {
-                primaryButton(connecting ? "Connecting…" : "Connect Apple Health") {
-                    connecting = true
-                    Task {
-                        await app.connectAppleHealth(categories: categories)
-                        connecting = false
-                        if app.errorMessage == nil { step = 3 }
-                    }
-                }
-                .disabled(categories.isEmpty || connecting)
-            } else {
-                Text("Apple Health isn't available on this device.").font(Typo.caption).foregroundStyle(Palette.secondaryInk)
-            }
-            Button {
-                Task {
-                    step = 3
-                    await app.useDemo(.balanced)
-                }
-            } label: {
-                Text("Explore with sample data").frame(maxWidth: .infinity)
-            }
-            .glassButton()
-            .controlSize(.large)
-        }
-        .padding(Space.xxl)
-    }
-
-    // MARK: Pieces
-
-    func stepHeader(_ title: String, _ subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text(title).font(Typo.pageTitle).foregroundStyle(Palette.ink)
-            Text(subtitle).font(Typo.body).foregroundStyle(Palette.secondaryInk).fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.top, Space.xl)
-    }
-
-    func bullet(_ symbol: String, _ text: String) -> some View {
-        Label {
-            Text(text).font(Typo.geist(15, .medium, relativeTo: .subheadline)).fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(Palette.signal)
-        }
-    }
-
-    func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(Typo.geist(17, .semibold, relativeTo: .headline)).frame(maxWidth: .infinity, minHeight: 30)
-        }
-        .glassButton(prominent: true)
-        .controlSize(.large)
+    func go(back: Bool) {
+        guard !connecting, let previous = Step(rawValue: step.rawValue - 1) else { return }
+        forward = false
+        step = previous
     }
 }
 
@@ -200,8 +96,8 @@ struct ProfileSetupStep: View {
         @Bindable var app = app
         VStack(alignment: .leading, spacing: Space.l) {
             VStack(alignment: .leading, spacing: Space.s) {
-                Text("A few optional details").font(.system(.largeTitle, design: .rounded, weight: .bold))
-                Text("All of this is optional and stays on your iPhone.").foregroundStyle(Palette.secondaryInk)
+                Text("A few optional details").font(Typo.pageTitle).foregroundStyle(Palette.ink)
+                Text("All of this is optional and stays on your iPhone.").font(Typo.body).foregroundStyle(Palette.secondaryInk)
             }
             .padding(.top, Space.xl)
             Form {

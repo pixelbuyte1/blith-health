@@ -120,6 +120,9 @@ Missing data and real zero always look different.
 - Loading health data: a soft signal that breathes (expands/contracts), not a spinner.
 - Insight appears: resolves from dim/blurred to sharp.
 - Charts build left to right with a short cadence stagger.
+- Press: `Motion.press`, a spring (response 0.3, damping 0.6) that scales a tapped card or button to 0.97.
+- First open plays its entrance once: the mark settles from the splash into the welcome, each step
+  builds in 45–60 ms steps, and the reveal resolves from blur. Coming back to a step shows it in place.
 - Reduce Motion replaces all of this with instant state changes.
 
 ## Custom assets
