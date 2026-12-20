@@ -10,14 +10,17 @@ struct SleepView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var scrollTarget: String?
+    /// The first visit of the day plays the entrance: the nights build in, then the night's story.
+    @State private var entrance = EntranceToken("sleep")
 
     var body: some View {
+        let play = entrance.play
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    header
+                    header.riseIn(0, play: play)
                     if let s = app.snapshot, !s.ctx.history.sleepNights.isEmpty {
-                        SleepContent(snapshot: s)
+                        SleepContent(snapshot: s, play: play)
                     } else {
                         EmptyStateView(symbol: "bl.sleep", title: "No sleep data yet",
                                        message: "Sleep comes from Apple Watch, iPhone Sleep Focus or a sleep app that writes to Apple Health. If you connected Sleep and still see nothing, check Settings › Health › Data Access › Blith.",
@@ -58,6 +61,8 @@ struct SleepView: View {
 
 private struct SleepContent: View {
     let snapshot: HealthSnapshot
+    /// Sleep's entrance plays (`EntranceToken`).
+    var play = false
     @Environment(AppRouter.self) private var router
     @State private var heatmapSelection: LocalDate?
 
@@ -68,18 +73,18 @@ private struct SleepContent: View {
     var body: some View {
         let perf = engine.sleep(on: date)
         let night = snapshot.ctx.history.sleepNights[date]
-        nightPicker
+        nightPicker.buildIn(play: play).riseIn(1, play: play)
         if let perf, let night {
-            hero(perf)
-            stages(perf, night: night).id("stages")
-            statsGrid(perf).id("stats")
-            factors(perf).id("factors")
-            planner(perf)
+            hero(perf).riseIn(1, play: play)
+            stages(perf, night: night).riseIn(2, play: play).id("stages")
+            statsGrid(perf).riseIn(3, play: play).id("stats")
+            factors(perf).riseIn(4, play: play).id("factors")
+            planner(perf).riseIn(5, play: play)
         } else {
             EmptyStateView(symbol: "bl.sleep", title: "Not enough sleep recorded", message: "This night has less than 30 minutes of recorded sleep.")
         }
-        timing
-        history
+        timing.riseIn(6, play: play)
+        history.riseIn(7, play: play)
         Text("Stage estimates come from your devices and aren't a clinical sleep study. Scores compare you with your own history and aren't medical advice.")
             .font(Typo.geist(12, relativeTo: .caption)).foregroundStyle(Palette.tertiaryInk)
     }

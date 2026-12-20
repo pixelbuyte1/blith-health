@@ -101,9 +101,10 @@ struct WorkoutTickRow: View {
                 ZStack {
                     Circle().fill(done ? Palette.anatomy : Color.clear)
                     Circle().strokeBorder(Palette.anatomy, lineWidth: 1.5)
-                    if done {
-                        Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.canvas)
-                    }
+                    // The tick draws itself in: a finish you can see as well as feel.
+                    DrawnCheck(drawn: done)
+                        .foregroundStyle(Palette.canvas)
+                        .frame(width: 14, height: 14)
                 }
                 .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 2) {
@@ -116,7 +117,7 @@ struct WorkoutTickRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .sensoryFeedback(.success, trigger: done) { _, new in new }
         .accessibilityLabel("\(title), \(done ? "done" : "not done")")
         .accessibilityHint(done ? "Marks it not done" : "Marks it done")

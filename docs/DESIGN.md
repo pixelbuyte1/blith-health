@@ -121,6 +121,16 @@ Missing data and real zero always look different.
 - Insight appears: resolves from dim/blurred to sharp.
 - Charts build left to right with a short cadence stagger.
 - Reduce Motion replaces all of this with instant state changes.
+- In code (`DesignSystem/MotionKit.swift`, tokens in `Theme.swift`): `Motion.press` (every tappable card,
+  `.buttonStyle(.press)`: down to 0.97 and back), `Motion.count` (`CountUpText`, big numerals),
+  `.riseIn(i, play:)` (a screen's entrance, the hero first, then `Motion.step` steps), `.resolveIn` (an
+  interpreting sentence sharpens from blur), `.buildIn` (a chart builds left to right), `DrawnCheck` (a tick
+  draws in) and `SignalPulse` (the breathing signal, never a spinner).
+- Big entrances happen once: `EntranceToken` plays a screen's entrance on the first visit of the day only,
+  and never in scripted CI launches, so screenshots never catch a half-faded card.
+- Haptics mark a choice, a finish or a problem: `.selection` for picks and toggles, `.success` for a finish
+  (Apple Health connected, a workout done, readiness ready on night 14), `.error` for a failed connect or
+  import. Primary buttons get none.
 
 ## Custom assets
 

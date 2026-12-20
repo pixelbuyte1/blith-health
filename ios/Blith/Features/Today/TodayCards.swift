@@ -5,12 +5,19 @@ import SwiftUI
 
 /// Readiness on the horizon: the band as a glyph and a word, a calm numeral, the 0–100 line with the
 /// person's usual drawn on it, BlithCore's sentence, and the way into what's behind the score.
+/// On the first visit of the day the numeral counts up and the sentence resolves from blur. The
+/// morning the first score arrives (night 14) it says so, with a success haptic, once.
 struct ReadinessHorizonCard: View {
     let score: Int
     let band: ScoreBand
     /// The middle half of the person's recent readiness scores (0 … 100), once there are enough.
     let usual: ClosedRange<Double>?
     let summary: String
+    /// Today's entrance plays (`EntranceToken`).
+    var play = false
+    /// Today is the first day with a readiness score.
+    var firstScore = false
+    @State private var celebrated = false
     let onWhy: () -> Void
 
     var body: some View {
@@ -22,10 +29,9 @@ struct ReadinessHorizonCard: View {
                     StatusLabel(symbol: Palette.bandSymbol(band), text: band.label, color: statusColor)
                 }
                 HStack(alignment: .center, spacing: Space.l) {
-                    Text("\(score)")
+                    CountUpText(value: score, play: play)
                         .font(Typo.score(64))
                         .foregroundStyle(Palette.ink)
-                        .contentTransition(.numericText())
                         .fixedSize()
                     VStack(spacing: Space.s + 2) {
                         HorizonBar(fraction: Double(score) / 100,
@@ -48,10 +54,24 @@ struct ReadinessHorizonCard: View {
                         .minimumScaleFactor(0.8)
                     }
                 }
-                Text(summary)
-                    .font(Typo.geist(17, relativeTo: .body))
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                if firstScore {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text("Readiness is ready.")
+                            .font(Typo.story)
+                            .foregroundStyle(Palette.ink)
+                        Text(Self.firstScoreLine)
+                            .font(Typo.geist(17, relativeTo: .body))
+                            .foregroundStyle(Palette.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .resolveIn(1, play: play)
+                } else {
+                    Text(summary)
+                        .font(Typo.geist(17, relativeTo: .body))
+                        .foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .resolveIn(1, play: play)
+                }
                 Rectangle().fill(Palette.separator).frame(height: 1)
                 HStack {
                     Text("What's behind this score")
@@ -64,9 +84,16 @@ struct ReadinessHorizonCard: View {
             }
             .card(padding: Space.l)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(spoken)
         .accessibilityHint("Shows what's behind this score")
+        // Night 14 is a peak of its own: a finish gets a success haptic, once, on the entrance.
+        .sensoryFeedback(.success, trigger: celebrated) { _, new in new }
+        .onAppear { if firstScore && play { celebrated = true } }
+    }
+
+    static var firstScoreLine: String {
+        "\(ScoreEngine.calibrationDays) nights of heart data are in. From now on, each morning compares last night with your own usual."
     }
 
     /// High reads in its band colour. Moderate and Low sit low on the luminance ramp and would fail
@@ -75,10 +102,11 @@ struct ReadinessHorizonCard: View {
 
     var spoken: String {
         var parts = ["Readiness \(score), \(band.label.lowercased())"]
+        if firstScore { parts.insert("Readiness is ready", at: 0) }
         if let usual {
             parts.append("Your usual is \(Fmt.int(usual.lowerBound)) to \(Fmt.int(usual.upperBound))")
         }
-        parts.append(summary)
+        parts.append(firstScore ? Self.firstScoreLine : summary)
         return parts.joined(separator: ". ")
     }
 }
@@ -166,7 +194,7 @@ struct MovementHeroCard: View {
             }
             .card(padding: Space.l)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(spoken(status))
         .accessibilityHint("Opens today's activity")
     }
@@ -212,7 +240,7 @@ struct ScoreTile: View {
             .frame(maxHeight: .infinity, alignment: .top)
             .card(padding: Space.l)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(summary)
         .accessibilityHint(hint)
     }
@@ -265,7 +293,7 @@ struct TodayRow: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(spoken)
         .accessibilityHint(hint)
     }

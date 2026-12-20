@@ -30,27 +30,30 @@ struct TodayView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @State private var scrollTarget: String?
+    /// The first visit of the day plays Today's entrance: the hero first, the rest in steps.
+    @State private var entrance = EntranceToken("today")
 
     var body: some View {
         @Bindable var router = router
+        let play = entrance.play
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    header
+                    header.riseIn(0, play: play)
                     if let s = app.snapshot {
                         let hero = TodayHero(s)
                         // On iPhone Duo's inner display: the scores on the left, the rest of the day on the right.
                         AdaptiveColumns {
-                            heroCard(hero, s).id(hero == .movement ? "movement" : "scores")
-                            if hero == .movement { readinessNote(s) }
-                            scoreTiles(s)
-                            LiveHeartCard(live: app.liveHeart, isDemo: app.isDemo).id("live")
-                            WorkoutTodayRow(today: s.ctx.today)
+                            heroCard(hero, s, play: play).riseIn(1, play: play).id(hero == .movement ? "movement" : "scores")
+                            if hero == .movement { readinessNote(s).riseIn(2, play: play) }
+                            scoreTiles(s).riseIn(2, play: play)
+                            LiveHeartCard(live: app.liveHeart, isDemo: app.isDemo).riseIn(3, play: play).id("live")
+                            WorkoutTodayRow(today: s.ctx.today).riseIn(4, play: play)
                         } secondary: {
-                            if hero != .movement { movementCard(s).id("movement") }
-                            worthALook(s).id("insight")
-                            overnight(s).id("monitor")
-                            more(s)
+                            if hero != .movement { movementCard(s).riseIn(5, play: play).id("movement") }
+                            worthALook(s).riseIn(6, play: play).id("insight")
+                            overnight(s).riseIn(7, play: play).id("monitor")
+                            more(s).riseIn(8, play: play)
                             if let history = app.history {
                                 SyncStatusLine(history: history, isSyncing: app.isSyncing).padding(.top, Space.s)
                             }
@@ -128,12 +131,13 @@ struct TodayView: View {
     // MARK: Hero
 
     @ViewBuilder
-    func heroCard(_ hero: TodayHero, _ s: HealthSnapshot) -> some View {
+    func heroCard(_ hero: TodayHero, _ s: HealthSnapshot, play: Bool) -> some View {
         switch hero {
         case .readiness(let score, let band):
             ReadinessHorizonCard(score: score, band: band,
                                  usual: Stats.usualRange(s.scoreHistory.compactMap(\.readiness).map(Double.init)),
-                                 summary: s.readiness.summary) { router.sheet = .readiness(nil) }
+                                 summary: s.readiness.summary, play: play,
+                                 firstScore: Self.isFirstScore(s)) { router.sheet = .readiness(nil) }
         case .calibrating(let nights):
             CalibrationCard(nights: nights)
         case .movement:
@@ -141,6 +145,13 @@ struct TodayView: View {
                 router.open(.walk(.day), snapshot: s)
             }
         }
+    }
+
+    /// The morning readiness first has a score (night 14): today is the only day in the history with
+    /// one. Read from the data, so it is true for this person and never shown twice by mistake.
+    static func isFirstScore(_ s: HealthSnapshot) -> Bool {
+        guard s.scoreHistory.last?.readiness != nil else { return false }
+        return s.scoreHistory.filter { $0.readiness != nil }.count == 1
     }
 
     /// Under the movement hero: why there's no readiness. Without overnight heart data it says what an
@@ -264,7 +275,7 @@ struct TodayView: View {
             }
             .card(padding: Space.l)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(spoken.compactMap { $0 }.joined(separator: ". "))
         .accessibilityHint("Opens today's activity")
     }

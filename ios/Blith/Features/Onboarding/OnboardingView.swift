@@ -9,6 +9,8 @@ struct OnboardingView: View {
     @State private var goals: Set<UserGoal> = []
     @State private var categories: Set<HealthCategory> = [.movement, .sleep, .body, .heart]
     @State private var connecting = false
+    /// Counts successful Apple Health connections, for the success haptic.
+    @State private var connected = 0
 
     var body: some View {
         ZStack {
@@ -128,6 +130,8 @@ struct OnboardingView: View {
                         .foregroundStyle(Palette.secondaryInk)
                         .padding(.top, Space.s)
                 }
+                // Haptics mark a choice, a finish or a problem: flipping a category is a choice.
+                .sensoryFeedback(.selection, trigger: categories)
             }
             if let error = app.errorMessage {
                 Text(error).font(Typo.caption).foregroundStyle(.red)
@@ -138,7 +142,10 @@ struct OnboardingView: View {
                     Task {
                         await app.connectAppleHealth(categories: categories)
                         connecting = false
-                        if app.errorMessage == nil { step = 3 }
+                        if app.errorMessage == nil {
+                            connected += 1
+                            step = 3
+                        }
                     }
                 }
                 .disabled(categories.isEmpty || connecting)
@@ -157,6 +164,8 @@ struct OnboardingView: View {
             .controlSize(.large)
         }
         .padding(Space.xxl)
+        .sensoryFeedback(.success, trigger: connected)
+        .sensoryFeedback(.error, trigger: app.errorMessage) { _, new in new != nil }
     }
 
     // MARK: Pieces
@@ -279,7 +288,8 @@ struct ImportProgressView: View {
                             if state == 2 {
                                 Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
                             } else if state == 1 {
-                                ProgressView().controlSize(.small)
+                                // A breathing signal, never a spinner.
+                                SignalPulse(size: 26, tint: Palette.accent)
                             } else {
                                 Text("\(index + 1)").font(.caption.weight(.bold)).foregroundStyle(Palette.accent)
                             }
@@ -301,6 +311,7 @@ struct ImportProgressView: View {
         .padding(Space.xxl)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.background.ignoresSafeArea())
+        .sensoryFeedback(.error, trigger: app.errorMessage) { _, new in new != nil }
     }
 
     /// 0 = pending, 1 = active, 2 = done

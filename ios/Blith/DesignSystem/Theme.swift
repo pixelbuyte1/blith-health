@@ -156,6 +156,12 @@ enum Motion {
     static let reveal = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.9)
     /// A slow, breathing rhythm for "something is being understood" states.
     static let breathe = Animation.easeInOut(duration: 2.4).repeatForever(autoreverses: true)
+    /// Every tappable card and button: down to 0.97, back with a small bounce (`PressStyle`).
+    static let press = Animation.spring(response: 0.3, dampingFraction: 0.6)
+    /// Big numerals the first time they appear each day (`CountUpText`).
+    static let count = Animation.timingCurve(0.2, 0.7, 0.2, 1, duration: 1.1)
+    /// The gap between one step of a screen's entrance and the next (45 to 60 ms).
+    static let step = 0.05
 
     static func respecting(_ reduceMotion: Bool, _ animation: Animation = standard) -> Animation? {
         reduceMotion ? nil : animation

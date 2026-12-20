@@ -6,28 +6,31 @@ struct WalkView: View {
     @Environment(AppRouter.self) private var router
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 52
     @State private var selectedBucket: ChartBucket?
+    /// The first visit of the day plays the entrance: the story first, then the chart builds.
+    @State private var entrance = EntranceToken("walk")
 
     var body: some View {
         @Bindable var router = router
+        let play = entrance.play
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    header
+                    header.riseIn(0, play: play)
                     if let s = app.snapshot, s.availability[.steps] != .noData || s.todaySteps != nil {
-                        PeriodPicker(selection: $router.walkPeriod)
-                        story(s, period: router.walkPeriod)
-                        chart(s, period: router.walkPeriod)
+                        PeriodPicker(selection: $router.walkPeriod).riseIn(1, play: play)
+                        story(s, period: router.walkPeriod).riseIn(1, play: play)
+                        chart(s, period: router.walkPeriod).buildIn(play: play).riseIn(2, play: play)
                         if let d = router.walkSelectedDate {
                             DayPanel(date: d, snapshot: s, onClose: { router.walkSelectedDate = nil })
                         } else if let b = selectedBucket, router.walkPeriod.bucket == .week || router.walkPeriod.bucket == .month {
                             bucketPanel(b, s: s)
                         }
-                        measured(s, period: router.walkPeriod)
-                        LoadSection(snapshot: s)
-                        meaning(s)
-                        signature(s)
-                        gait(s)
-                        sessions(s)
+                        measured(s, period: router.walkPeriod).riseIn(3, play: play)
+                        LoadSection(snapshot: s).riseIn(4, play: play)
+                        meaning(s).riseIn(5, play: play)
+                        signature(s).riseIn(6, play: play)
+                        gait(s).riseIn(7, play: play)
+                        sessions(s).riseIn(8, play: play)
                         Button { router.sheet = .sources } label: {
                             Label("Data sources and coverage", systemImage: "square.stack.3d.up")
                                 .frame(maxWidth: .infinity, alignment: .leading)

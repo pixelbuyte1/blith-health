@@ -161,7 +161,7 @@ struct ProfileView: View {
                     Text("Not synced yet").foregroundStyle(Palette.secondaryInk)
                 }
                 Spacer()
-                if app.isSyncing { ProgressView() } else {
+                if app.isSyncing { SignalPulse(size: 26) } else {
                     Button("Sync now") { Task { await app.refresh(force: true) } }
                 }
             }
